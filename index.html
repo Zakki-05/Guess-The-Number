@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>G U E S S _ T H E _ N U M B E R . E X E</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Configure Tailwind for custom CRT colors/font -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'crt-black': '#000000',      // Pure black background
+                        'crt-green': '#00ff41',      // High-contrast neon green
+                        'crt-border': '#008822',     // Darker green for borders
+                        'status-win': '#00ff41',
+                        'status-fail': '#ff4444',
+                        'status-hint': '#00cc33',
+                    },
+                    fontFamily: {
+                        // Using Roboto Mono as a stand-in for pixelated terminal font
+                        sans: ['Roboto Mono', 'monospace'],
+                    },
+                    animation: {
+                        'message-pop': 'pop 0.3s ease-out',
+                        'blink': 'blink 1s step-start infinite',
+                    },
+                    keyframes: {
+                        pop: {
+                            '0%': { transform: 'scale(0.9)', opacity: '0' },
+                            '100%': { transform: 'scale(1)', opacity: '1' },
+                        },
+                        blink: {
+                            '50%': { opacity: 0 },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Custom CSS for CRT and scanline effects -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;600;800&display=swap');
+
+        /* Pure black background for CRT effect */
+        body {
+            background-color: #000000;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Roboto Mono', monospace;
+            padding: 1rem;
+        }
+
+        /* Scanline Overlay Effect */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            /* Repeating dark horizontal lines */
+            background: repeating-linear-gradient(
+                to bottom,
+                rgba(0, 0, 0, 0.4), 
+                rgba(0, 0, 0, 0.4) 1px,
+                transparent 1px,
+                transparent 2px 
+            );
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        /* CRT Text Glow and Shadow */
+        .crt-text-shadow {
+            text-shadow: 0 0 5px #00ff41;
+            color: #00ff41;
+        }
+
+        /* Game Card Border Glow */
+        .crt-card-border {
+            border: 2px solid #008822;
+            box-shadow: 0 0 15px rgba(0, 255, 65, 0.5); /* Soft green glow */
+        }
+        
+        /* Input Cursor Blinking */
+        #guessInput {
+            caret-color: #00ff41;
+        }
+
+        /* Ensure message box maintains height */
+        .message-box {
+            min-height: 4.5rem;
+        }
+    </style>
+</head>
+<body class="text-crt-green">
+
+    <!-- Main Game Container (The Retro Monitor Screen) -->
+    <div id="gameContainer" class="w-full max-w-sm md:max-w-md bg-crt-black p-6 sm:p-8 rounded-lg transition-all duration-300 crt-card-border">
+
+        <!-- Header and Title (Simulated Command Line) -->
+        <h1 class="text-3xl sm:text-4xl font-extrabold text-center mb-2 crt-text-shadow">
+            G U E S S _ N U M B E R . E X E 
+        </h1>
+        <p class="text-center text-crt-border mb-8 text-sm uppercase tracking-widest">
+            (C) 1993, ATTEMPTS: <span id="attemptsDisplay">10</span>
+        </p>
+
+        <!-- Scoreboard Section (Previous Guesses) -->
+        <div class="bg-crt-black/80 p-3 rounded-lg border border-crt-border mb-6">
+            <span class="text-xs font-medium text-crt-border block uppercase mb-1">C:\&gt; HISTORY_LOG.TXT</span>
+            <div id="previousGuesses" class="text-base font-medium text-crt-green mt-1 h-8 overflow-hidden">---</div>
+        </div>
+
+        <!-- Input and Check Button Group -->
+        <div class="flex flex-col sm:flex-row gap-4 mb-6">
+            <div class="flex-grow flex items-center border border-crt-green/50 p-3 rounded-md bg-crt-black">
+                <span class="text-lg text-crt-green font-bold mr-2">$&gt;</span>
+                <input
+                    type="number"
+                    id="guessInput"
+                    placeholder="ENTER COMMAND (1-100)"
+                    min="1"
+                    max="100"
+                    class="flex-grow bg-transparent text-crt-green placeholder-crt-border p-0 focus:outline-none focus:ring-0 text-lg"
+                />
+            </div>
+            
+            <button
+                id="checkButton"
+                class="bg-crt-green hover:bg-crt-green/80 text-crt-black font-black py-3 px-6 rounded-md border-2 border-crt-green transform transition-all duration-150 ease-in-out hover:scale-[1.02] active:scale-95 disabled:opacity-50"
+            >
+                EXECUTE
+            </button>
+        </div>
+
+        <!-- Feedback Message Display -->
+        <div id="messageBox" class="message-box text-center p-3 rounded-lg mb-6 font-semibold text-lg transition-all duration-300 border border-crt-border">
+            <!-- Messages appear here -->
+        </div>
+
+        <!-- Play Again Button (Initially hidden) -->
+        <button
+            id="playAgainButton"
+            class="hidden w-full bg-crt-border hover:bg-crt-green/80 text-crt-black font-black py-3 px-6 rounded-md border-2 border-crt-border hover:border-crt-green transform transition-all duration-150 ease-in-out hover:scale-[1.02] active:scale-95"
+        >
+            REBOOT SYSTEM
+        </button>
+
+        <!-- Footer -->
+        <p class="text-center text-crt-border text-xs mt-8">
+            _
+        </p>
+
+    </div>
+
+    <script>
+        // --- GAME STATE AND INITIALIZATION ---
+
+        const maxAttempts = 10;
+        let secretNumber = 0;
+        let attempts = maxAttempts;
+        let isGameOver = false;
+        let previousGuesses = [];
+        
+        // DOM Elements
+        const $guessInput = document.getElementById('guessInput');
+        const $checkButton = document.getElementById('checkButton');
+        const $playAgainButton = document.getElementById('playAgainButton');
+        const $messageBox = document.getElementById('messageBox');
+        const $attemptsDisplay = document.getElementById('attemptsDisplay');
+        const $previousGuesses = document.getElementById('previousGuesses');
+        const $gameContainer = document.getElementById('gameContainer');
+
+        /**
+         * Resets the message box to a neutral state.
+         */
+        function resetMessageBox() {
+            $messageBox.textContent = '';
+            $messageBox.className = 'message-box text-center p-3 rounded-lg mb-6 font-semibold text-lg text-crt-green transition-all duration-300 border border-crt-border';
+        }
+
+        /**
+         * Updates the Previous Guesses display panel.
+         */
+        function updatePreviousGuesses() {
+            if (previousGuesses.length === 0) {
+                $previousGuesses.textContent = '---';
+            } else {
+                // Display the last few guesses, separated by terminal-style commas
+                const displayGuesses = previousGuesses.slice(-4).join(' , ');
+                $previousGuesses.textContent = displayGuesses;
+                $previousGuesses.scrollLeft = $previousGuesses.scrollWidth; // Scroll to end
+            }
+        }
+
+        /**
+         * Displays a feedback message with smooth animation and styling.
+         * @param {string} message The text content.
+         * @param {string} colorClass Tailwind class for status color.
+         * @param {string} emoji The emoji (or terminal prefix) to prefix the message.
+         */
+        function displayMessage(message, colorClass, emoji) {
+            const baseBorder = `border-${colorClass}`;
+            const baseText = `text-${colorClass}`;
+            const baseShadow = `[text-shadow:0_0_5px_${colorClass}]`;
+
+            $messageBox.className = `message-box text-center p-3 rounded-lg mb-6 font-semibold text-lg ${baseText} ${baseShadow} transition-all duration-300 border ${baseBorder} animate-message-pop`;
+            $messageBox.textContent = `${emoji} ${message}`;
+
+            // Remove animation class after it finishes
+            setTimeout(() => {
+                $messageBox.classList.remove('animate-message-pop');
+            }, 300);
+        }
+
+        /**
+         * Sets up the initial game state.
+         */
+        function startGame() {
+            // 1. Reset state variables
+            secretNumber = Math.floor(Math.random() * 100) + 1;
+            attempts = maxAttempts;
+            isGameOver = false;
+            previousGuesses = [];
+
+            // 2. Reset UI elements
+            $attemptsDisplay.textContent = attempts;
+            $guessInput.value = '';
+            $guessInput.disabled = false;
+            $checkButton.disabled = false;
+            $checkButton.classList.remove('hidden');
+            $playAgainButton.classList.add('hidden');
+            
+            // Reset visual state
+            $gameContainer.classList.add('crt-card-border'); 
+            $gameContainer.classList.remove('border-status-fail', 'shadow-[0_0_15px_#ff4444,0_0_30px_#ff4444]');
+
+            resetMessageBox();
+            updatePreviousGuesses();
+
+            console.log(`New secret number: ${secretNumber}`);
+            displayMessage("SYSTEM BOOTED. INPUT REQUIRED.", 'crt-green', 'C:\/>');
+        }
+
+        /**
+         * Handles the player's guess attempt.
+         */
+        function checkGuess() {
+            if (isGameOver) return;
+
+            const guess = parseInt($guessInput.value);
+
+            // Input Validation
+            if (isNaN(guess) || guess < 1 || guess > 100) {
+                displayMessage('FATAL ERROR: INPUT VALUE OUT OF RANGE (1-100).', 'status-fail', 'X: ');
+                return;
+            }
+
+            // Record guess and decrement attempts only if valid and not a win
+            if (guess !== secretNumber) {
+                attempts--;
+                previousGuesses.push(guess);
+            }
+            
+            $attemptsDisplay.textContent = attempts;
+            updatePreviousGuesses();
+
+            if (guess === secretNumber) {
+                // Correct Guess
+                displayMessage(`ACCESS GRANTED. CODE FOUND IN ${maxAttempts - attempts} ATTEMPTS.`, 'status-win', '✅ ');
+                endGame(true);
+            } else if (attempts <= 0) {
+                // Game Over - Ran out of attempts
+                displayMessage(`SYSTEM HALT. SECRET CODE WAS ${secretNumber}.`, 'status-fail', '🚨 ');
+                endGame(false);
+            } else if (guess < secretNumber) {
+                // Too Low
+                displayMessage('ERROR: VALUE TOO LOW. TRY A LARGER NUMBER.', 'status-hint', '>');
+            } else {
+                // Too High
+                displayMessage('ERROR: VALUE TOO HIGH. TRY A SMALLER NUMBER.', 'status-hint', '<');
+            }
+
+            // Clear input for next guess and focus
+            if (!isGameOver) {
+                $guessInput.value = '';
+                $guessInput.focus();
+            }
+        }
+
+        /**
+         * Ends the game, disabling input and showing the play again button.
+         * @param {boolean} win True if the player won, false otherwise.
+         */
+        function endGame(win) {
+            isGameOver = true;
+            $guessInput.disabled = true;
+            $checkButton.disabled = true;
+            $checkButton.classList.add('hidden');
+            $playAgainButton.classList.remove('hidden');
+            
+            if (!win) {
+                // Visual feedback for loss state (Red alert on the container)
+                $gameContainer.classList.remove('crt-card-border');
+                $gameContainer.classList.add('border-status-fail', 'shadow-[0_0_15px_#ff4444,0_0_30px_#ff4444]');
+            }
+        }
+
+        // --- EVENT LISTENERS ---
+
+        $checkButton.addEventListener('click', checkGuess);
+        $playAgainButton.addEventListener('click', startGame);
+
+        // Allow pressing Enter key in the input field
+        $guessInput.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter') {
+                event.preventDefault(); 
+                checkGuess();
+            }
+        });
+
+        // Initialize the game when the script loads
+        window.onload = startGame;
+
+    </script>
+</body>
+</html>
